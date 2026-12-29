@@ -160,6 +160,7 @@ export interface CoverLetterResponse {
   id: number
   letter: string
   job_id?: number | null
+  unverified_claims?: string[]
 }
 
 export interface CoverLetterRecord {
@@ -168,6 +169,7 @@ export interface CoverLetterRecord {
   job_text: string
   letter: string
   created_at: string
+  unverified_claims?: string[]
 }
 
 export interface ResumeRewriteRequest {
@@ -181,6 +183,7 @@ export interface ResumeRewriteResponse {
   id: number
   result: string
   job_id?: number | null
+  unverified_claims?: string[]
 }
 
 export interface ResumeRewriteRecord {
@@ -191,6 +194,7 @@ export interface ResumeRewriteRecord {
   original_cv: string
   result: string
   created_at: string
+  unverified_claims?: string[]
 }
 
 export interface EvaluationRecord {

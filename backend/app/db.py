@@ -128,10 +128,14 @@ async def init_db() -> None:
             )
             """
         )
-        # #86 phase 2: link records to jobs. Idempotent: add column, then backfill by url.
+        # Upgrade existing history tables before backfilling job links by URL.
         for table in _JOB_LINKED_TABLES:
             async with db.execute(f"PRAGMA table_info({table})") as cur:
                 cols = {row[1] for row in await cur.fetchall()}
+            if table in ("cover_letters", "resume_rewrites") and "unverified_claims" not in cols:
+                await db.execute(
+                    f"ALTER TABLE {table} ADD COLUMN unverified_claims TEXT NOT NULL DEFAULT '[]'"
+                )
             if "job_id" not in cols:
                 await db.execute(
                     f"ALTER TABLE {table} ADD COLUMN job_id INTEGER"
@@ -310,11 +314,17 @@ delete_evaluation = partial(_delete, "evaluations")
 # ── Cover letters ─────────────────────────────────────────────────────────────
 
 
-async def save_cover_letter(job_text: str, letter: str, job_id: int | None = None) -> int:
+async def save_cover_letter(
+    job_text: str,
+    letter: str,
+    job_id: int | None = None,
+    *,
+    unverified_claims: list[str] | None = None,
+) -> int:
     async with _connect() as db:
         cur = await db.execute(
-            "INSERT INTO cover_letters (job_text, letter, job_id) VALUES (?, ?, ?)",
-            (job_text, letter, job_id),
+            "INSERT INTO cover_letters (job_text, letter, job_id, unverified_claims) VALUES (?, ?, ?, ?)",
+            (job_text, letter, job_id, json.dumps(unverified_claims or [], ensure_ascii=False)),
         )
         await db.commit()
         return cur.lastrowid  # type: ignore[return-value]
@@ -334,15 +344,24 @@ async def save_resume_rewrite(
     original_cv: str,
     result: str,
     job_id: int | None = None,
+    *,
+    unverified_claims: list[str] | None = None,
 ) -> int:
     async with _connect() as db:
         cur = await db.execute(
             """
             INSERT INTO resume_rewrites
-                (job_text, job_url, original_cv, mode, result, job_id)
-            VALUES (?, ?, ?, 'plain', ?, ?)
+                (job_text, job_url, original_cv, mode, result, job_id, unverified_claims)
+            VALUES (?, ?, ?, 'plain', ?, ?, ?)
             """,
-            (job_text, job_url, original_cv, result, job_id),
+            (
+                job_text,
+                job_url,
+                original_cv,
+                result,
+                job_id,
+                json.dumps(unverified_claims or [], ensure_ascii=False),
+            ),
         )
         await db.commit()
         return cur.lastrowid  # type: ignore[return-value]

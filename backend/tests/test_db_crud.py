@@ -1,6 +1,8 @@
 """#50: list/get/delete behave the same for every history table."""
 
 import asyncio
+import sqlite3
+from contextlib import closing
 
 import pytest
 
@@ -47,3 +49,18 @@ def test_list_get_delete(table, db_file):
 def test_unknown_table_is_rejected(db_file):
     with pytest.raises(ValueError):
         asyncio.run(db._get("sqlite_master", 1))
+
+
+@pytest.mark.parametrize("table", ["cover_letters", "resume_rewrites"])
+def test_upgrading_existing_history_defaults_to_no_warnings(table, db_file):
+    asyncio.run(db.init_db())
+    record_id = asyncio.run(SAVERS[table](1))
+    with closing(sqlite3.connect(db_file)) as conn, conn:
+        conn.execute(f"ALTER TABLE {table} DROP COLUMN unverified_claims")
+    asyncio.run(db.init_db())
+    asyncio.run(db.init_db())
+
+    _, get, _ = CRUD[table]
+    record = asyncio.run(get(record_id))
+    assert record["job_text"] == "jd1"
+    assert record["unverified_claims"] == "[]"

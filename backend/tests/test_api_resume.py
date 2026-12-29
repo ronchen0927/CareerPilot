@@ -35,6 +35,7 @@ def test_rewrite_saves_and_is_listed(client):
     assert resp.status_code == 200
     data = resp.json()
     assert data["result"] == "改寫後的履歷"
+    assert data["unverified_claims"] == []
     assert isinstance(data["job_id"], int)
 
     [rec] = client.get("/api/resume-rewrites").json()
@@ -75,3 +76,16 @@ def test_delete_then_gone(client):
     assert client.delete(f"/api/resume-rewrites/{record_id}").status_code == 204
     assert client.get(f"/api/resume-rewrites/{record_id}").status_code == 404
     assert client.delete(f"/api/resume-rewrites/{record_id}").status_code == 404
+
+
+def test_rewrite_flags_new_numbers_and_keeps_them_in_history(client):
+    with _openai(_make_mock_ai("3年 Python 經驗，效能提升 30%，團隊共 8 人。")):
+        response = client.post("/api/jobs/resume-rewrite", json=PAYLOAD)
+    assert response.status_code == 200
+    data = response.json()
+    expected = ["30%", "8 人"]
+    assert data["unverified_claims"] == expected
+    [record] = client.get("/api/resume-rewrites").json()
+    assert record["unverified_claims"] == expected
+    detail = client.get(f"/api/resume-rewrites/{data['id']}").json()
+    assert detail["unverified_claims"] == expected

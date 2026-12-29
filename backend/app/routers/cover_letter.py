@@ -1,5 +1,8 @@
+import json
+
 from fastapi import APIRouter, HTTPException
 
+from ..claims import find_unverified_claims
 from ..db import (
     delete_cover_letter,
     get_cover_letter,
@@ -22,6 +25,7 @@ _PROMPT = """\
 You are a career coach helping a job seeker write a cover letter in Traditional Chinese.
 
 ## Instructions
+- When describing the applicant, do not add numbers, companies, job titles, certifications or experience absent from the original CV. Never present job requirements as the applicant's achievements.
 - Write 3–4 natural paragraphs for the body, approximately 250–350 characters total.
 - Use first-person, conversational tone — as if the candidate is speaking directly to the hiring manager.
 - Do NOT use clichés like "I am writing to express my interest" or overly formal phrases like "貴公司" or "敬啟者".
@@ -102,8 +106,11 @@ async def generate_cover_letter(request: CoverLetterRequest):
     job_id = await get_or_create_job(
         request.job_url, job_text, company=company, job_id=request.job_id
     )
-    record_id = await save_cover_letter(job_text=job_text, letter=letter, job_id=job_id)
-    return CoverLetterResponse(id=record_id, letter=letter, job_id=job_id)
+    claims = find_unverified_claims(request.user_cv, letter)
+    record_id = await save_cover_letter(
+        job_text=job_text, letter=letter, job_id=job_id, unverified_claims=claims
+    )
+    return CoverLetterResponse(id=record_id, letter=letter, job_id=job_id, unverified_claims=claims)
 
 
 @router.post("/api/jobs/extract-company", response_model=ExtractCompanyResponse)
@@ -131,20 +138,22 @@ async def extract_company_name(request: ExtractCompanyRequest):
     return ExtractCompanyResponse(company_name=company_name)
 
 
+def _row_to_record(row: dict) -> CoverLetterRecord:
+    return CoverLetterRecord(
+        id=row["id"],
+        job_text_snippet=row["job_text"][:80],
+        job_text=row["job_text"],
+        letter=row["letter"],
+        unverified_claims=json.loads(row["unverified_claims"]),
+        created_at=row["created_at"],
+    )
+
+
 @router.get("/api/cover-letters", response_model=list[CoverLetterRecord])
 async def get_cover_letters():
     """回傳所有推薦信歷史（由新到舊）"""
     rows = await list_cover_letters()
-    return [
-        CoverLetterRecord(
-            id=r["id"],
-            job_text_snippet=r["job_text"][:80],
-            job_text=r["job_text"],
-            letter=r["letter"],
-            created_at=r["created_at"],
-        )
-        for r in rows
-    ]
+    return [_row_to_record(r) for r in rows]
 
 
 @router.get("/api/cover-letters/{record_id}", response_model=CoverLetterRecord)
@@ -153,13 +162,7 @@ async def get_cover_letter_by_id(record_id: int):
     row = await get_cover_letter(record_id)
     if row is None:
         raise HTTPException(status_code=404, detail="找不到此推薦信紀錄")
-    return CoverLetterRecord(
-        id=row["id"],
-        job_text_snippet=row["job_text"][:80],
-        job_text=row["job_text"],
-        letter=row["letter"],
-        created_at=row["created_at"],
-    )
+    return _row_to_record(row)
 
 
 @router.delete("/api/cover-letters/{record_id}", status_code=204)
