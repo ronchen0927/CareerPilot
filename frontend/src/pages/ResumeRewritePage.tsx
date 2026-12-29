@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { fetchJobUrl, parseCvPdf, rewriteResume } from '../api/client'
+import ClaimWarning from '../components/ClaimWarning'
 import type { ResumeRewriteResponse } from '../types'
 
 interface LocationState {
@@ -205,6 +206,7 @@ export default function ResumeRewritePage() {
 
       {result && (
         <section className="search-card">
+          <ClaimWarning claims={result.unverified_claims} />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <span className="ai-result__label" style={{ background: 'var(--color-tag-bg, rgba(99,102,241,0.15))', color: 'var(--color-tag-text, #818cf8)' }}>

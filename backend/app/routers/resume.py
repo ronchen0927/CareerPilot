@@ -1,6 +1,9 @@
+import json
+
 from fastapi import APIRouter, HTTPException
 from openai import AsyncOpenAI
 
+from ..claims import find_unverified_claims
 from ..db import (
     delete_resume_rewrite,
     get_or_create_job,
@@ -27,6 +30,7 @@ Detect the primary language of the ORIGINAL RESUME and write the rewritten resum
 - Do NOT translate the resume into a different language than the original.
 
 ## Style
+- Do not add numbers, companies, job titles, certifications or experience absent from the original CV. Never present job requirements as the candidate's achievements.
 - Output one cohesive plain-text resume.
 - Keep it concise (roughly 400–700 characters for Chinese, or 250–400 words for English).
 - Use natural section headings appropriate to the output language (e.g. 自我介紹 / 工作經歷 / 技能, or Summary / Experience / Skills) as plain text, separated by blank lines.
@@ -71,6 +75,7 @@ def _row_to_record(row: dict) -> ResumeRewriteRecord:
         job_url=row["job_url"],
         original_cv=row["original_cv"],
         result=row["result"],
+        unverified_claims=json.loads(row["unverified_claims"]),
         created_at=row["created_at"],
     )
 
@@ -84,14 +89,18 @@ async def rewrite_resume(request: ResumeRewriteRequest):
 
     rewritten = await _call_openai(client, job_text, user_cv)
     job_id = await get_or_create_job(request.job_url, job_text, job_id=request.job_id)
+    claims = find_unverified_claims(user_cv, rewritten)
     record_id = await save_resume_rewrite(
         job_text=job_text,
         job_url=request.job_url,
         original_cv=user_cv,
         result=rewritten,
+        unverified_claims=claims,
         job_id=job_id,
     )
-    return ResumeRewriteResponse(id=record_id, result=rewritten, job_id=job_id)
+    return ResumeRewriteResponse(
+        id=record_id, result=rewritten, job_id=job_id, unverified_claims=claims
+    )
 
 
 @router.get("/api/resume-rewrites", response_model=list[ResumeRewriteRecord])

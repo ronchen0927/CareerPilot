@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { extractCompanyName, fetchJobUrl, generateCoverLetter, parseCvPdf } from '../api/client'
+import ClaimWarning from '../components/ClaimWarning'
+import type { CoverLetterResponse } from '../types'
 import { usePreferences } from '../hooks/usePreferences'
 
 export default function CoverLetterPage() {
@@ -11,7 +13,7 @@ export default function CoverLetterPage() {
   const [jobUrl, setJobUrl] = useState(locState?.job_url ?? '')
   const [jobText, setJobText] = useState(locState?.job_text ?? '')
   const [cv, setCv] = useState(() => localStorage.getItem('careerpilot_cv') ?? '')
-  const [letter, setLetter] = useState<string | null>(null)
+  const [result, setResult] = useState<CoverLetterResponse | null>(null)
 
   const [fetchLoading, setFetchLoading] = useState(false)
   const [fetchError, setFetchError] = useState<string | null>(null)
@@ -83,7 +85,7 @@ export default function CoverLetterPage() {
     if (jobText.trim().length < 10) return
     setGenLoading(true)
     setGenError(null)
-    setLetter(null)
+    setResult(null)
     try {
       const data = await generateCoverLetter({
         job_text: jobText,
@@ -93,8 +95,8 @@ export default function CoverLetterPage() {
         job_url: jobUrl.trim() || null,
         job_id: locState?.job_id,
       })
-      setLetter(data.letter)
-      navigate(`/cover-letters/${data.id}`, { state: { id: data.id, job_text: jobText, letter: data.letter } })
+      setResult(data)
+      navigate(`/cover-letters/${data.id}`, { state: { ...data, job_text: jobText } })
     } catch (err) {
       setGenError(err instanceof Error ? err.message : '生成失敗，請稍後再試')
       setGenLoading(false)
@@ -102,8 +104,8 @@ export default function CoverLetterPage() {
   }
 
   async function handleCopy() {
-    if (!letter) return
-    await navigator.clipboard.writeText(letter)
+    if (!result) return
+    await navigator.clipboard.writeText(result.letter)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
@@ -251,8 +253,9 @@ export default function CoverLetterPage() {
         </section>
       )}
 
-      {letter && (
+      {result && (
         <section className="search-card">
+          <ClaimWarning claims={result.unverified_claims} />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
             <span className="ai-result__label" style={{ background: 'var(--color-tag-bg, rgba(99,102,241,0.15))', color: 'var(--color-tag-text, #818cf8)' }}>
               推薦信
@@ -262,7 +265,7 @@ export default function CoverLetterPage() {
             </button>
           </div>
           <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: '0.95rem', lineHeight: 1.75, fontFamily: 'inherit', margin: 0 }}>
-            {letter}
+            {result.letter}
           </pre>
         </section>
       )}

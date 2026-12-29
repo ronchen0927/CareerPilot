@@ -140,3 +140,23 @@ class TestExtractCompanyName:
                 json={"job_text": "ACME 科技招募後端工程師職缺"},
             )
         assert resp.status_code == 502
+
+
+def test_cover_letter_checks_cv_only_and_keeps_warnings_in_history(client):
+    inst = _make_mock_ai("我有 3 年開發經驗，曾降低成本 20%。")
+    with (
+        patch("app.openai_client.settings") as mock_settings,
+        patch("app.openai_client.AsyncOpenAI", return_value=inst),
+    ):
+        mock_settings.OPENAI_API_KEY = "sk-test"
+        response = client.post(
+            "/api/jobs/cover-letter",
+            json={"job_text": "後端工程師，目標降低成本 20%", "user_cv": "3年開發經驗"},
+        )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["unverified_claims"] == ["20%"]
+    [record] = client.get("/api/cover-letters").json()
+    assert record["unverified_claims"] == ["20%"]
+    detail = client.get(f"/api/cover-letters/{data['id']}").json()
+    assert detail["unverified_claims"] == ["20%"]

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import { fetchCoverLetter } from '../api/client'
+import ClaimWarning from '../components/ClaimWarning'
 import type { CoverLetterRecord } from '../types'
 
 export default function CoverLetterDetailPage() {
@@ -69,6 +70,7 @@ export default function CoverLetterDetailPage() {
 
           {/* Cover letter */}
           <section className="search-card">
+            <ClaimWarning claims={record.unverified_claims} />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <span className="ai-result__label" style={{ background: 'var(--color-tag-bg, rgba(99,102,241,0.15))', color: 'var(--color-tag-text, #818cf8)' }}>

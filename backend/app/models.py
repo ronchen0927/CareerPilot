@@ -120,6 +120,9 @@ class CoverLetterResponse(BaseModel):
     id: int = Field(description="資料庫記錄 ID")
     letter: str = Field(description="推薦信內文")
     job_id: int | None = Field(default=None, description="關聯的 jobs.id")
+    unverified_claims: list[str] = Field(
+        default_factory=list, description="原始履歷中未找到的數字，需自行核對"
+    )
 
 
 class ExtractCompanyRequest(BaseModel):
@@ -142,6 +145,9 @@ class CoverLetterRecord(BaseModel):
     job_text: str = Field(description="職缺描述全文")
     letter: str = Field(description="推薦信內文")
     created_at: str = Field(description="生成時間")
+    unverified_claims: list[str] = Field(
+        default_factory=list, description="原始履歷中未找到的數字，需自行核對"
+    )
 
 
 class ResumeRewriteRequest(BaseModel):
@@ -159,6 +165,9 @@ class ResumeRewriteResponse(BaseModel):
     id: int = Field(description="資料庫記錄 ID")
     result: str = Field(description="改寫後的履歷全文（語言與原始履歷一致）")
     job_id: int | None = Field(default=None, description="關聯的 jobs.id")
+    unverified_claims: list[str] = Field(
+        default_factory=list, description="原始履歷中未找到的數字，需自行核對"
+    )
 
 
 class ResumeRewriteRecord(BaseModel):
@@ -171,6 +180,9 @@ class ResumeRewriteRecord(BaseModel):
     original_cv: str = Field(description="原始履歷內容")
     result: str = Field(description="改寫後的履歷全文")
     created_at: str = Field(description="建立時間")
+    unverified_claims: list[str] = Field(
+        default_factory=list, description="原始履歷中未找到的數字，需自行核對"
+    )
 
 
 class EvaluationRecord(BaseModel):
